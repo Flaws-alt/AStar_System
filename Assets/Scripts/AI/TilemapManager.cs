@@ -1,0 +1,89 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Tilemaps;
+
+public class TilemapManager : SingletonManager<TilemapManager>
+{
+    [Header("Tilemaps")]
+    [SerializeField] private Tilemap m_WalkableTilemap;
+    [SerializeField] private Tilemap m_OverlayTilemap;
+    [SerializeField] private Tilemap[] m_UnreachableTilemaps;
+
+    public Tilemap PathfindingTilemap => m_WalkableTilemap;
+
+    private Pathfinding m_Pathfinding;
+
+    void Start()
+    {
+        m_Pathfinding = new Pathfinding(
+            this
+        );
+    }
+
+    public List<Vector3> FindPath(Vector3 startPosition, Vector3 endPosition)//把pathfinding里面的方法在tilemapmanager里面构建一个，方便外部调用
+    {
+        return m_Pathfinding.FindPath(startPosition, endPosition);
+    }
+
+    public Node FindNode(Vector3 position)
+    {
+        return m_Pathfinding.FindNode(position);
+    }
+
+    public bool CanWalkAtTile(Vector3Int tilePosition)
+    {
+        return m_WalkableTilemap.HasTile(tilePosition) &&
+        !IsInUnreachableTilemap(tilePosition);
+    }
+
+    public bool CanPLaceTile(Vector3Int tilePosition)
+    {
+        return m_WalkableTilemap.HasTile(tilePosition) &&
+        !IsInUnreachableTilemap(tilePosition) &&
+        !IsBlockedByGameobject(tilePosition);
+    }
+
+    public bool IsInUnreachableTilemap(Vector3Int tilePosition)
+    {
+        foreach (var tilemap in m_UnreachableTilemaps)
+        {
+            if (tilemap.HasTile(tilePosition)) return true;
+        }
+        return false;
+    }
+
+    public bool IsBlockedByGameobject(Vector3Int tilePosition)
+    {
+        Vector3 tileSize = m_WalkableTilemap.cellSize;
+        Collider2D[] colliders = Physics2D.OverlapBoxAll(tilePosition + tileSize / 2, tileSize * 0.5f, 0);
+
+        foreach (var collider in colliders)
+        {
+            var layer = collider.gameObject.layer;
+            if (layer == LayerMask.NameToLayer("Player"))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public void SetTileOverlay(Vector3Int tilePosition, Tile tile)
+    {
+        m_OverlayTilemap.SetTile(tilePosition, tile);
+    }
+
+    void OnDrawGizmos()
+    {
+        if (m_Pathfinding == null) return;
+        Gizmos.color = Color.cyan;
+
+        foreach (var node in m_Pathfinding.Grid)
+        {
+            if (node == null) continue;
+            Gizmos.DrawSphere(new Vector3(node.centerX, node.centerY, 0), 0.1f);
+        }
+    }
+
+} 
